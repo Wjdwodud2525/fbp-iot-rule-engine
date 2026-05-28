@@ -137,6 +137,12 @@ class ModbusWriterNodeTest {
         assertEquals(Integer.valueOf(77), received.get("writtenValue"));
     }
 
+    @Test
+    @DisplayName("연결 전 처리 시 예외 없이 실패")
+    void ProcessWithoutConnectionTest() {
+        assertDoesNotThrow(() -> modbusWriterNode.process(new Message(Map.of("temperature", 77))));
+    }
+
     private void startSimulator() throws Exception {
         simulator = new ModbusTcpSimulator(port, 10);
         simulator.start();

@@ -73,6 +73,16 @@ class Stage3PlusCommandHandlerTest {
     }
 
     @Test
+    @DisplayName("명령 앞에 제어문자나 replacement 문자가 붙어도 명령어를 인식한다")
+    void leadingTerminalControlCharactersAreIgnored() {
+        Stage3PlusCommandHandler handler = runtimeHandler();
+
+        String deployOutput = handler.handle("\uFFFDflow deploy config/stage3-plus-local-flow.json");
+
+        assertTrue(deployOutput.contains("Flow 'stage3-plus-local-flow' deployed successfully"));
+    }
+
+    @Test
     @DisplayName("exit와 quit은 CLI 종료 명령으로 인식한다")
     void exitCommandsAreDetected() {
         Stage3PlusCommandHandler handler = runtimeHandler();

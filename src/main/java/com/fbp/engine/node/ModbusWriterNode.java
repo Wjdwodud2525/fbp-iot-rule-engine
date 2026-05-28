@@ -57,6 +57,9 @@ public class ModbusWriterNode extends ProtocolNode {
         }
 
         try {
+            if (client == null) {
+                throw new IOException("MODBUS TCP client is not connected");
+            }
             client.writeSingleRegister(slaveId, registerAddress, registerValue);
             send("result", new Message(Map.of(
                     "slaveId", slaveId,
@@ -65,8 +68,16 @@ public class ModbusWriterNode extends ProtocolNode {
                     "timestamp", System.currentTimeMillis()
             )));
         } catch (ModbusException | IOException e) {
-            log.warn("MODBUS write failed: {}", e.getMessage(), e);
+            log.warn("MODBUS write failed: {}", errorMessage(e));
         }
+    }
+
+    private String errorMessage(Exception e) {
+        String message = e.getMessage();
+        if (message == null || message.trim().isEmpty()) {
+            return e.getClass().getSimpleName();
+        }
+        return message;
     }
 
     private int getIntConfigOrDefault(String key, int defaultValue) {

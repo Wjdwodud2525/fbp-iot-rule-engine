@@ -36,6 +36,8 @@ public class Stage3PlusCli implements AutoCloseable {
     private static void quietInfoLogs() {
         Logger rootLogger = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         rootLogger.setLevel(Level.WARN);
+        Logger printNodeLogger = (Logger) LoggerFactory.getLogger(com.fbp.engine.node.PrintNode.class);
+        printNodeLogger.setLevel(Level.INFO);
     }
 
     private static Stage3PlusCli runtimeCli() {

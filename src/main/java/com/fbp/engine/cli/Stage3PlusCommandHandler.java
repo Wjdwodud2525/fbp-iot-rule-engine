@@ -99,7 +99,13 @@ public class Stage3PlusCommandHandler {
         if (line == null) {
             return "";
         }
-        return line.trim();
+        String trimmed = line.trim();
+        int firstCommandCharacter = 0;
+        while (firstCommandCharacter < trimmed.length()
+                && !Character.isLetterOrDigit(trimmed.charAt(firstCommandCharacter))) {
+            firstCommandCharacter++;
+        }
+        return trimmed.substring(firstCommandCharacter).trim();
     }
 
     private String help() {

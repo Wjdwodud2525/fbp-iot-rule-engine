@@ -32,22 +32,52 @@ public class ModbusTcpClient {
     }
 
     public void disconnect() throws IOException {
-        if (in != null) {
-            in.close();
+        IOException failure = null;
+        try {
+            if (in != null) {
+                in.close();
+            }
+        } catch (IOException e) {
+            failure = e;
+        } finally {
+            in = null;
         }
-        if (out != null) {
-            out.close();
+
+        try {
+            if (out != null) {
+                out.close();
+            }
+        } catch (IOException e) {
+            if (failure == null) {
+                failure = e;
+            }
+        } finally {
+            out = null;
         }
-        if (socket != null && !socket.isClosed()) {
-            socket.close();
+
+        try {
+            if (socket != null && !socket.isClosed()) {
+                socket.close();
+            }
+        } catch (IOException e) {
+            if (failure == null) {
+                failure = e;
+            }
+        } finally {
+            socket = null;
+        }
+
+        if (failure != null) {
+            throw failure;
         }
     }
 
     public boolean isConnected() {
-        return socket != null && socket.isConnected() && !socket.isClosed();
+        return socket != null && socket.isConnected() && !socket.isClosed() && out != null && in != null;
     }
 
     public int[] readHoldingRegisters(int unitId, int startAddress, int quantity) throws IOException, ModbusException {
+        ensureConnected();
         int currentTransactionId = nextTransactionId();
         byte[] requestFrame = buildReadHoldingRegistersRequest(currentTransactionId, unitId, startAddress, quantity);
         out.write(requestFrame);
@@ -79,6 +109,7 @@ public class ModbusTcpClient {
     }
 
     public void writeSingleRegister(int unitId, int address, int value) throws IOException, ModbusException {
+        ensureConnected();
         int currentTransactionId = nextTransactionId();
         byte[] requestFrame = buildWriteSingleRegisterRequest(currentTransactionId, unitId, address, value);
         out.write(requestFrame);
@@ -165,6 +196,12 @@ public class ModbusTcpClient {
 
     private int nextTransactionId() {
         return transactionId.incrementAndGet();
+    }
+
+    private void ensureConnected() throws IOException {
+        if (!isConnected()) {
+            throw new IOException("MODBUS TCP client is not connected: " + host + ":" + port);
+        }
     }
 
     private void validateHeader(int expectedTransactionId, int respTransactionId,

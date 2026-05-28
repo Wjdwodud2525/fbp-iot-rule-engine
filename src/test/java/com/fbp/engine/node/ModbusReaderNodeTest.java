@@ -153,6 +153,22 @@ class ModbusReaderNodeTest {
     }
 
     @Test
+    @DisplayName("연결 전 처리 시 에러 포트")
+    void ProcessWithoutConnectionTest() throws Exception {
+        Connection errorConnection = new LocalConnection();
+        modbusReaderNode.getOutputPort("error").connect(errorConnection);
+
+        modbusReaderNode.process(new Message());
+
+        Message received = errorConnection.poll();
+
+        assertTrue(received.hasKey("error"));
+        assertEquals(1, ((Number) received.get("slaveId")).intValue());
+        assertEquals(0, ((Number) received.get("startAddress")).intValue());
+        assertEquals(3, ((Number) received.get("count")).intValue());
+    }
+
+    @Test
     @Tag("integration")
     @DisplayName("shutdown 후 연결 해제")
     void ShutdownTest() throws Exception {

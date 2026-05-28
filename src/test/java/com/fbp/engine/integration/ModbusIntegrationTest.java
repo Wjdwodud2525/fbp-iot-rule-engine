@@ -174,17 +174,8 @@ class ModbusIntegrationTest {
         simulator = null;
         Thread.sleep(500); // 소켓이 완전히 끊기도록 대기
 
-        // ModbusReaderNode는 IOException은 error포트로 보내지만,
-        // 소켓의 스트림이 null이면 NullPointerException이 catch 범위 밖으로 전파됨 (현재 구현 한계).
-        // 두 경우 모두 "에러가 감지됨"으로 테스트 통과 처리.
-        try {
-            readerNode.process(new Message(Map.of("trigger", true)));
-        } catch (NullPointerException npe) {
-            // NPE는 소켓이 닫혔을 때 IOException 대신 발생 — 에러 감지됨으로 처리
-            return;
-        }
+        readerNode.process(new Message(Map.of("trigger", true)));
 
-        // IOException인 경우 error 포트로 라우팅됨
         Message[] holder = {null};
         Thread poller = new Thread(() -> {
             try {
@@ -197,9 +188,8 @@ class ModbusIntegrationTest {
         poller.join(5000);
         poller.interrupt();
 
-        if (holder[0] != null) {
-            assertNotNull(holder[0].get("error"));
-        }
+        assertNotNull(holder[0]);
+        assertNotNull(holder[0].get("error"));
     }
 
     private ModbusTcpSimulator startSimulator(int port, int... values) throws Exception {

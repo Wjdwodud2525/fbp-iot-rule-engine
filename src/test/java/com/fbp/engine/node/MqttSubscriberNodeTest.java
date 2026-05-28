@@ -13,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,6 +33,10 @@ class MqttSubscriberNodeTest {
 
         public Message convert(String topic, String payload) {
             return toMessage(topic, payload);
+        }
+
+        public MqttConnectionOptions options() {
+            return createConnectionOptions();
         }
     }
 
@@ -98,6 +103,59 @@ class MqttSubscriberNodeTest {
         assertEquals("a1b1c2d3e4f50011", message.get("dev_eui"));
         assertEquals("temperature", message.get("measurement_key"));
         assertEquals(23.5, message.get("value"));
+    }
+
+    @Test
+    @DisplayName("ChirpStack application 토픽 메타데이터 추출")
+    void ChirpStackTopicMetadataTest() {
+        Message message = mqttSubscriberNode.convert(
+                "application/1/device/a1b1c2d3e4f50011/event/up",
+                "{\"object\":{\"temperature\":23.5}}"
+        );
+
+        assertEquals("application/1/device/a1b1c2d3e4f50011/event/up", message.get("topic"));
+        assertEquals("1", message.get("application_id"));
+        assertEquals("a1b1c2d3e4f50011", message.get("dev_eui"));
+        assertEquals("up", message.get("event"));
+        assertEquals(23.5, message.get("object.temperature"));
+    }
+
+    @Test
+    @DisplayName("MQTT username/password 인증 옵션")
+    void UsernamePasswordOptionsTest() {
+        TestMqttSubscriberNode node = new TestMqttSubscriberNode(
+                "mqtt-subscriber-1",
+                Map.of(
+                        "brokerUrl", "tcp://localhost:1883",
+                        "clientId", "mqtt-subscriber-test",
+                        "topic", "sensor/temp",
+                        "username", "user-1",
+                        "password", "secret-1"
+                )
+        );
+
+        MqttConnectionOptions options = node.options();
+
+        assertEquals("user-1", options.getUserName());
+        assertArrayEquals("secret-1".getBytes(StandardCharsets.UTF_8), options.getPassword());
+    }
+
+    @Test
+    @DisplayName("MQTT token 인증 옵션")
+    void TokenOptionsTest() {
+        TestMqttSubscriberNode node = new TestMqttSubscriberNode(
+                "mqtt-subscriber-1",
+                Map.of(
+                        "brokerUrl", "tcp://localhost:1883",
+                        "clientId", "mqtt-subscriber-test",
+                        "topic", "sensor/temp",
+                        "token", "token-1"
+                )
+        );
+
+        MqttConnectionOptions options = node.options();
+
+        assertArrayEquals("token-1".getBytes(StandardCharsets.UTF_8), options.getPassword());
     }
 
     @Test

@@ -41,17 +41,32 @@ public class ModbusReaderNode extends ProtocolNode {
         int count = getIntConfigOrDefault("count", 1);
 
         try {
+            if (client == null) {
+                throw new IOException("MODBUS TCP client is not connected");
+            }
             int[] values = client.readHoldingRegisters(slaveId, startAddress, count);
             send("out", new Message(buildPayload(slaveId, startAddress, values)));
         } catch (ModbusException | IOException e) {
-            send("error", new Message(Map.of(
-                    "slaveId", slaveId,
-                    "startAddress", startAddress,
-                    "count", count,
-                    "error", e.getMessage(),
-                    "timestamp", System.currentTimeMillis()
-            )));
+            send("error", new Message(buildErrorPayload(slaveId, startAddress, count, e)));
         }
+    }
+
+    private Map<String, Object> buildErrorPayload(int slaveId, int startAddress, int count, Exception e) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("slaveId", slaveId);
+        payload.put("startAddress", startAddress);
+        payload.put("count", count);
+        payload.put("error", errorMessage(e));
+        payload.put("timestamp", System.currentTimeMillis());
+        return payload;
+    }
+
+    private String errorMessage(Exception e) {
+        String message = e.getMessage();
+        if (message == null || message.trim().isEmpty()) {
+            return e.getClass().getSimpleName();
+        }
+        return message;
     }
 
     private Map<String, Object> buildPayload(int slaveId, int startAddress, int[] values) {

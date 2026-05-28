@@ -10,6 +10,7 @@ import org.eclipse.paho.mqttv5.common.MqttException;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -34,9 +35,7 @@ public class MqttSubscriberNode extends ProtocolNode {
 
         client = new MqttAsyncClient(brokerUrl, clientId, new MemoryPersistence());
 
-        MqttConnectionOptions options = new MqttConnectionOptions();
-        options.setAutomaticReconnect(true);
-        options.setCleanStart(true);
+        MqttConnectionOptions options = createConnectionOptions();
 
         client.setCallback(new MqttCallback() {
             @Override
@@ -92,6 +91,34 @@ public class MqttSubscriberNode extends ProtocolNode {
         return value != null ? value : defaultValue;
     }
 
+    protected MqttConnectionOptions createConnectionOptions() {
+        MqttConnectionOptions options = new MqttConnectionOptions();
+        options.setAutomaticReconnect(true);
+        options.setCleanStart(true);
+
+        String username = firstText(
+                stringConfig("username"),
+                environment("MQTT_USERNAME"),
+                environment("CHIRPSTACK_MQTT_USERNAME")
+        );
+        if (username != null) {
+            options.setUserName(username);
+        }
+
+        String password = firstText(
+                firstStringConfig("password", "token"),
+                environment("MQTT_PASSWORD"),
+                environment("MQTT_TOKEN"),
+                environment("CHIRPSTACK_MQTT_PASSWORD"),
+                environment("CHIRPSTACK_MQTT_TOKEN")
+        );
+        if (password != null) {
+            options.setPassword(password.getBytes(StandardCharsets.UTF_8));
+        }
+
+        return options;
+    }
+
     protected Map<String, Object> parsePayload(String payload) {
         try {
             return objectMapper.readValue(payload, new TypeReference<>() {});
@@ -112,11 +139,35 @@ public class MqttSubscriberNode extends ProtocolNode {
 
     private Map<String, Object> parseIotTopic(String topic) {
         Map<String, Object> topicFields = new LinkedHashMap<>();
-        if (topic == null || !topic.startsWith("iot/")) {
+        if (topic == null || topic.isBlank()) {
             return topicFields;
         }
 
         String[] parts = topic.split("/");
+        if (parts.length == 5
+                && "application".equals(parts[0])
+                && "device".equals(parts[2])
+                && "event".equals(parts[4])) {
+            topicFields.put("application_id", parts[1]);
+            topicFields.put("dev_eui", parts[3]);
+            topicFields.put("event", parts[4]);
+            return topicFields;
+        }
+
+        if (parts.length == 6
+                && "application".equals(parts[0])
+                && "device".equals(parts[2])
+                && "event".equals(parts[4])) {
+            topicFields.put("application_id", parts[1]);
+            topicFields.put("dev_eui", parts[3]);
+            topicFields.put("event", parts[5]);
+            return topicFields;
+        }
+
+        if (!topic.startsWith("iot/")) {
+            return topicFields;
+        }
+
         if (parts.length != 5 && parts.length != 6) {
             return topicFields;
         }
@@ -133,6 +184,41 @@ public class MqttSubscriberNode extends ProtocolNode {
             topicFields.put("measurement_key", parts[4]);
         }
         return topicFields;
+    }
+
+    private String firstStringConfig(String... keys) {
+        for (String key : keys) {
+            String value = stringConfig(key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String firstText(String... values) {
+        for (String value : values) {
+            if (value != null && !value.trim().isEmpty()) {
+                return value.trim();
+            }
+        }
+        return null;
+    }
+
+    private String environment(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private String stringConfig(String key) {
+        Object value = getConfig(key);
+        if (value instanceof String stringValue && !stringValue.trim().isEmpty()) {
+            return stringValue;
+        }
+        return null;
     }
 
     @Override
